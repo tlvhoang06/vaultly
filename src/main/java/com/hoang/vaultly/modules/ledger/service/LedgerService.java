@@ -236,7 +236,8 @@ public class LedgerService {
     public Page<LedgerTransactionResponse> getTransactions(UUID fundId, Pageable pageable) {
         // Ensure fund exists and member the service caller belongs to fund
         getFund(fundId);
-        getMember(fundId, userService.getCurrentUser().getId());
+        User currentUser = userService.getCurrentUser();
+        getMember(fundId, currentUser.getId());
 
         // Add row-level access control at the database layer:
         // LEDGER_READ_ALL (OWNER, MANAGER, AUDITOR): view all transactions in the fund.
@@ -244,7 +245,7 @@ public class LedgerService {
         boolean canReadAll = fundSecurityService.hasPermission(fundId, FundPermission.LEDGER_READ_ALL);
         Page<LedgerTransaction> transactions = canReadAll ? ledgerTransactionRepository.findByFund_Id(fundId,
                 pageable) : ledgerTransactionRepository.findTransactionsForMember(fundId,
-                userService.getCurrentUser().getId(), pageable);
+               currentUser.getId(), pageable);
 
         return transactions.map(transactionResponseMapper::toLedgerTransactionResponse);
     }
@@ -253,7 +254,7 @@ public class LedgerService {
     public LedgerTransactionDetailResponse getTransactionDetail(UUID fundId, UUID transactionId) {
         getFund(fundId);
         User currentUser = userService.getCurrentUser();
-        getMember(fundId, userService.getCurrentUser().getId());
+        getMember(fundId, currentUser.getId());
 
         LedgerTransaction transaction =
                 ledgerTransactionRepository
