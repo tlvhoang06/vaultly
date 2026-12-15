@@ -4,9 +4,11 @@ import com.hoang.vaultly.common.exception.AppException;
 import com.hoang.vaultly.common.exception.ErrorCode;
 import com.hoang.vaultly.modules.fund.entity.Fund;
 import com.hoang.vaultly.modules.fund.entity.FundMember;
+import com.hoang.vaultly.modules.fund.enums.FundPermission;
 import com.hoang.vaultly.modules.fund.enums.FundStatus;
 import com.hoang.vaultly.modules.fund.repository.FundMemberRepository;
 import com.hoang.vaultly.modules.fund.repository.FundRepository;
+import com.hoang.vaultly.modules.fund.security.FundSecurityService;
 import com.hoang.vaultly.modules.ledger.dto.request.LedgerTransactionRequest;
 import com.hoang.vaultly.modules.ledger.dto.response.FundBalanceResponse;
 import com.hoang.vaultly.modules.ledger.dto.response.LedgerTransactionDetailResponse;
@@ -41,6 +43,7 @@ public class LedgerService {
     private final LedgerTransactionRepository ledgerTransactionRepository;
 
     private final UserService userService;
+    private final FundSecurityService fundSecurityService;
 
     private final TransactionResponseMapper transactionResponseMapper;
 
@@ -233,21 +236,39 @@ public class LedgerService {
     public Page<LedgerTransactionResponse> getTransactions(UUID fundId, Pageable pageable) {
         // Ensure fund exists and member the service caller belongs to fund
         getFund(fundId);
-        getMember(fundId, userService.getCurrentUser().getId());
+        User currentUser = userService.getCurrentUser();
+        getMember(fundId, currentUser.getId());
 
-        return ledgerTransactionRepository
-                .findByFund_Id(fundId, pageable)
-                .map(transactionResponseMapper::toLedgerTransactionResponse);
+        // Add row-level access control at the database layer:
+        // LEDGER_READ_ALL (OWNER, MANAGER, AUDITOR): view all transactions in the fund.
+        // LEDGER_READ_OWN only (INVESTOR): view only public EXPENSE transactions and their own DEPOSIT/WITHDRAWAL records.
+        boolean canReadAll = fundSecurityService.hasPermission(fundId, FundPermission.LEDGER_READ_ALL);
+        Page<LedgerTransaction> transactions = canReadAll ? ledgerTransactionRepository.findByFund_Id(fundId,
+                pageable) : ledgerTransactionRepository.findTransactionsForMember(fundId,
+               currentUser.getId(), pageable);
+
+        return transactions.map(transactionResponseMapper::toLedgerTransactionResponse);
     }
 
     @Transactional(readOnly = true)
     public LedgerTransactionDetailResponse getTransactionDetail(UUID fundId, UUID transactionId) {
         getFund(fundId);
-        getMember(fundId, userService.getCurrentUser().getId());
+        User currentUser = userService.getCurrentUser();
+        getMember(fundId, currentUser.getId());
 
-        LedgerTransaction transaction = ledgerTransactionRepository
-                .findByIdAndFund_Id(transactionId, fundId)
-                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+        LedgerTransaction transaction =
+                ledgerTransactionRepository
+                        .findByIdAndFund_Id(transactionId, fundId)
+                        .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+
+        // Users without LEDGER_READ_ALL may only view public fund expenses or transactions they created.
+        boolean canReadAll = fundSecurityService.hasPermission(fundId, FundPermission.LEDGER_READ_ALL);
+        boolean isPublicExpense = transaction.getTransactionType() == TransactionType.EXPENSE;
+        boolean isTransactionOwner = transaction.getCreatedBy().getId().equals(currentUser.getId());
+
+        if(!canReadAll && !isPublicExpense && !isTransactionOwner){
+            throw new AppException(ErrorCode.UNAUTHORIZED_ACTION);
+        }
 
         return transactionResponseMapper.toLedgerTransactionDetailResponse(transaction);
     }
