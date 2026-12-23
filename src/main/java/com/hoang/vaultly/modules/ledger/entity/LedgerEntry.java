@@ -30,6 +30,6 @@ public class LedgerEntry {
     @JoinColumn(name = "ledger_account_id", nullable = false, updatable = false)
     LedgerAccount ledgerAccount;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false, updatable = false, precision = 19, scale = 4)
     BigDecimal amount;
 }

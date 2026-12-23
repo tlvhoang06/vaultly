@@ -14,10 +14,11 @@ public enum ErrorCode {
     USERNAME_EXISTS(1003, "Username existed", HttpStatus.BAD_REQUEST),
     NEW_PASSWORD_SAME_AS_OLD(1004, "New password is similar to old password", HttpStatus.BAD_REQUEST),
     UNAUTHORIZED_ACTION(1005, "You do not have permission to perform this action", HttpStatus.FORBIDDEN),
+    UNAUTHENTICATED(1006, "Unauthenticated", HttpStatus.UNAUTHORIZED),
 
     // JWT Exception
-    INVALID_TOKEN(1101, "Invalid Token", HttpStatus.BAD_REQUEST),
-    EXPIRED_TOKEN(1102, "Expired Token", HttpStatus.BAD_REQUEST),
+    INVALID_TOKEN(1101, "Invalid Token", HttpStatus.UNAUTHORIZED),
+    EXPIRED_TOKEN(1102, "Expired Token", HttpStatus.UNAUTHORIZED),
 
     // Fund Exception
     FUND_NOT_FOUND(1201, "Fund not found", HttpStatus.NOT_FOUND),

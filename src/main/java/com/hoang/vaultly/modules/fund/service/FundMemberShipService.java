@@ -33,6 +33,7 @@ public class FundMemberShipService {
     private final FundMemberRepository fundMemberRepository;
     private final LedgerAccountService ledgerAccountService;
 
+    @Transactional(readOnly = true)
     public List<FundMemberResponse> getMembers(UUID fundId) {
         if (!fundRepository.existsById(fundId)) {
             throw new AppException(ErrorCode.FUND_NOT_FOUND);
@@ -70,6 +71,7 @@ public class FundMemberShipService {
         return fundMemberMapper.toFundMemberResponse(savedMember);
     }
 
+    @Transactional
     public FundMemberResponse assignRole(UUID fundId, UUID fundMemberId, FundRole role) {
         if (role == FundRole.FUND_OWNER) {
             throw new AppException(ErrorCode.CANNOT_ASSIGN_OWNER);
@@ -103,6 +105,7 @@ public class FundMemberShipService {
         return fundMemberMapper.toFundMemberResponse(savedMember);
     }
 
+    @Transactional
     public FundMemberResponse removeRole(UUID fundId, UUID memberId, FundRole role) {
         if (role.equals(FundRole.FUND_OWNER)) {
             throw new AppException(ErrorCode.CANNOT_REMOVE_OWNER);

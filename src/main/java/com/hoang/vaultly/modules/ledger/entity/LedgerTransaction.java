@@ -36,7 +36,7 @@ public class LedgerTransaction {
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "transaction", cascade = CascadeType.PERSIST)
     List<LedgerEntry> ledgerEntries = new ArrayList<>();
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false, updatable = false, precision = 19, scale = 4)
     BigDecimal amount;
 
     @Enumerated(EnumType.STRING)

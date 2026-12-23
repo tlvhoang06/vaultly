@@ -243,19 +243,36 @@ class FundRbacIntegrationTest {
     class AuthenticationAndOutsiderTests {
 
         @Test
-        @DisplayName("Unauthenticated request to protected fund endpoint is rejected")
+        @DisplayName("Unauthenticated request to protected fund endpoint returns 401")
         void unauthenticatedRequestIsRejected() throws Exception {
             mockMvc.perform(get("/api/v1/funds/{fundId}", fundAId))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
         }
 
         @Test
-        @DisplayName("Unauthenticated request to /api/v1/auth/change-password is rejected")
+        @DisplayName("Unauthenticated request to /api/v1/auth/change-password returns 401")
         void unauthenticatedChangePasswordIsRejected() throws Exception {
             mockMvc.perform(post("/api/v1/auth/change-password")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"oldPassword\":\"old123\",\"newPassword\":\"new123\"}"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+        }
+
+        @Test
+        @DisplayName("Invalid bearer token and invalid refresh token return 401")
+        void invalidTokensReturnUnauthorized() throws Exception {
+            mockMvc.perform(get("/api/v1/funds/{fundId}", fundAId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer("not-a-valid-jwt")))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+
+            mockMvc.perform(post("/api/v1/auth/refresh")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refreshToken\":\"not-a-valid-jwt\"}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_TOKEN.getCode()));
         }
 
         @Test
