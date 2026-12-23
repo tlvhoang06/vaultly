@@ -7,7 +7,7 @@ import com.hoang.vaultly.modules.user.dto.response.UserResponse;
 import com.hoang.vaultly.modules.user.entity.User;
 import com.hoang.vaultly.modules.user.mapper.UserMapper;
 import com.hoang.vaultly.modules.user.repository.UserRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +22,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
 
+    @Transactional(readOnly = true)
     public User getCurrentUser() {
         String username = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
         return userRepository
@@ -29,6 +30,7 @@ public class UserService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
     }
 
+    @Transactional(readOnly = true)
     public UserResponse getMyProfile() {
         User user = getCurrentUser();
         return userMapper.toUserResponse(user);
@@ -42,6 +44,7 @@ public class UserService {
         return userMapper.toUserResponse(user);
     }
 
+    @Transactional(readOnly = true)
     public Page<UserResponse> searchUsers(String keyword, Pageable pageable) {
         if (keyword == null || keyword.trim().isEmpty()) {
             return Page.empty(pageable);

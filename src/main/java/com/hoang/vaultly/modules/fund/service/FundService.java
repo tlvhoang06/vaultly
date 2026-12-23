@@ -55,6 +55,7 @@ public class FundService {
         return fundMapper.toFundCreationResponse(savedFund);
     }
 
+    @Transactional(readOnly = true)
     public List<FundResponse> getMyFunds() {
         User currentUser = userService.getCurrentUser();
         return fundMemberRepository.findByUser_Id(currentUser.getId())
@@ -63,6 +64,7 @@ public class FundService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public FundResponse getFundById(UUID fundId) {
         User currentUser = userService.getCurrentUser();
         FundMember member = fundMemberRepository.findByFund_IdAndUser_Id(fundId, currentUser.getId())
@@ -71,6 +73,7 @@ public class FundService {
         return fundMapper.toFundResponse(member);
     }
 
+    @Transactional
     public FundResponse updateFund(UUID fundId, FundUpdateRequest request) {
         User currentUser = userService.getCurrentUser();
         FundMember member = fundMemberRepository.findByFund_IdAndUser_Id(fundId, currentUser.getId())
@@ -87,6 +90,7 @@ public class FundService {
         return fundMapper.toFundResponse(member);
     }
 
+    @Transactional
     public FundResponse closeFund(UUID fundId) {
         User currentUser = userService.getCurrentUser();
         FundMember member = fundMemberRepository.findByFund_IdAndUser_Id(fundId, currentUser.getId())

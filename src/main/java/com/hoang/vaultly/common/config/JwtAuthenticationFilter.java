@@ -42,7 +42,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 // convert role string to authorities list
                 List<SimpleGrantedAuthority> authorities = StringUtils.hasText(role)
-                        ? List.of(new SimpleGrantedAuthority(role))
+                        ? List.of(new SimpleGrantedAuthority(role.startsWith("ROLE_") ? role : "ROLE_" + role))
                         : Collections.emptyList();
 
                 // create authentication object

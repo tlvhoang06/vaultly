@@ -65,8 +65,8 @@ public class JwtService {
                 .claim("token_type", tokenType);
 
         // add roles / authority to access token
-        if (ACCESS_TYPE.equals(tokenType)) {
-            claims.claim("roles", user.getSystemRole());
+        if (ACCESS_TYPE.equals(tokenType) && user.getSystemRole() != null) {
+            claims.claim("roles", "ROLE_" + user.getSystemRole().name());
         }
 
         // sign jwt
