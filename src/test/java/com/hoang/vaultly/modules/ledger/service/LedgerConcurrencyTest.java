@@ -10,6 +10,7 @@ import com.hoang.vaultly.modules.ledger.dto.response.FundBalanceResponse;
 import com.hoang.vaultly.modules.user.entity.User;
 import com.hoang.vaultly.modules.user.enums.SystemRole;
 import com.hoang.vaultly.modules.user.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -66,11 +68,16 @@ public class LedgerConcurrencyTest {
         ));
     }
 
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
-    @DisplayName("10 thread concurrently withdraw 200.000k from fund, expect fund money will be 0")
+    @DisplayName("100 threads concurrently withdraw 50,000 from 1,000,000 balance -> 20 succeed, 80 blocked, final balance is 0")
     void testConcurrentWithdrawalsPreventOverdraft() throws InterruptedException {
-        int threadCount = 10;
-        BigDecimal withdrawalAmount = new BigDecimal("200000");
+        int threadCount = 100;
+        BigDecimal withdrawalAmount = new BigDecimal("50000");
 
         // Create thread pool
         ExecutorService executorService = Executors.newFixedThreadPool(threadCount);
@@ -82,6 +89,8 @@ public class LedgerConcurrencyTest {
 
         AtomicInteger successCount = new AtomicInteger(0);
         AtomicInteger failureCount = new AtomicInteger(0);
+        AtomicInteger unexpectedErrorCount = new AtomicInteger(0);
+        ConcurrentLinkedQueue<Throwable> unexpectedErrors = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < threadCount; i++) {
             executorService.submit(() -> {
@@ -104,23 +113,31 @@ public class LedgerConcurrencyTest {
                     if (ex.getErrorCode() == ErrorCode.INSUFFICIENT_MEMBER_EQUITY
                             || ex.getErrorCode() == ErrorCode.INSUFFICIENT_FUND_CASH) {
                         failureCount.incrementAndGet();
+                    } else {
+                        unexpectedErrorCount.incrementAndGet();
+                        unexpectedErrors.add(ex);
                     }
-                } catch (Exception ignored) {
+                } catch (Exception ex) {
+                    unexpectedErrorCount.incrementAndGet();
+                    unexpectedErrors.add(ex);
                 } finally {
+                    SecurityContextHolder.clearContext();
                     doneLatch.countDown();
                 }
             });
         }
 
-        readyLatch.await(); // wait until 10 threads are ready
-        startLatch.countDown(); // shoot all 10 threads calling withdrawal() at the same time
-        doneLatch.await(); // wait until 10 threads are done
+        readyLatch.await(); // wait until 100 threads are ready
+        startLatch.countDown(); // shoot all 100 threads calling withdrawal() at the same time
+        doneLatch.await(); // wait until 100 threads are done
         executorService.shutdown();
 
         // Assertion
         // assertEquals(expectation, reality)
-        assertEquals(5, successCount.get(), "Exactly 5 transactions are allowed to be commited");
-        assertEquals(5, failureCount.get(), "Exactly 5 transactions are blocked due to insufficient user equity");
+        assertEquals(0, unexpectedErrorCount.get(),
+                () -> "Unexpected errors during concurrent withdrawals: " + unexpectedErrors);
+        assertEquals(20, successCount.get(), "Exactly 20 transactions are allowed to be committed");
+        assertEquals(80, failureCount.get(), "Exactly 80 transactions are blocked due to insufficient balance");
 
         // Read the actual balance from database
         setAuthentication(testUser.getUsername());

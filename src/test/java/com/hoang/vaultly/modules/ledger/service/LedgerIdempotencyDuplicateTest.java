@@ -10,6 +10,7 @@ import com.hoang.vaultly.modules.ledger.dto.response.FundBalanceResponse;
 import com.hoang.vaultly.modules.user.entity.User;
 import com.hoang.vaultly.modules.user.enums.SystemRole;
 import com.hoang.vaultly.modules.user.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,10 +62,15 @@ public class LedgerIdempotencyDuplicateTest {
 
     }
 
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
-    @DisplayName("Multiple threads sending the same idempotency key, expect only one is success")
+    @DisplayName("100 threads sending the same idempotency key -> exactly 1 succeeds, 99 blocked")
     void testConcurrentRequestWithSameIdempotencyKey() throws InterruptedException {
-        int threadCount = 10;
+        int threadCount = 100;
         BigDecimal depositAmount = new BigDecimal(100_000);
         UUID sharedIdempotencyKey = UUID.randomUUID();
 
@@ -76,6 +83,8 @@ public class LedgerIdempotencyDuplicateTest {
 
         AtomicInteger successCount = new AtomicInteger(0);
         AtomicInteger duplicateBlockedCount = new AtomicInteger(0);
+        AtomicInteger unexpectedErrorCount = new AtomicInteger(0);
+        ConcurrentLinkedQueue<Throwable> unexpectedErrors = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < threadCount; i++) {
             executorService.submit(() -> {
@@ -93,13 +102,18 @@ public class LedgerIdempotencyDuplicateTest {
                 } catch (AppException exception) {
                     if (exception.getErrorCode() == ErrorCode.TRANSACTION_DUPLICATE) {
                         duplicateBlockedCount.incrementAndGet();
+                    } else {
+                        unexpectedErrorCount.incrementAndGet();
+                        unexpectedErrors.add(exception);
                     }
                 } catch (DataIntegrityViolationException exception) {
                     // Chặn ở tầng PostgreSQL Database (Unique Constraint)
                     duplicateBlockedCount.incrementAndGet();
-                } catch (Exception ignored) {
-
+                } catch (Exception exception) {
+                    unexpectedErrorCount.incrementAndGet();
+                    unexpectedErrors.add(exception);
                 } finally {
+                    SecurityContextHolder.clearContext();
                     doneLatch.countDown();
                 }
             });
@@ -110,8 +124,10 @@ public class LedgerIdempotencyDuplicateTest {
         executorService.shutdown();
 
 
+        assertEquals(0, unexpectedErrorCount.get(),
+                () -> "Unexpected errors during duplicate idempotency burst: " + unexpectedErrors);
         assertEquals(1, successCount.get(), "Only one transaction is recorded");
-        assertEquals(threadCount - 1, duplicateBlockedCount.get(), "All duplicate requests must be blocked");
+        assertEquals(threadCount - 1, duplicateBlockedCount.get(), "All 99 duplicate requests must be blocked");
 
         // Check balance: Fund cash only increments once (100.000 VND)
         setAuthentication(testUser.getUsername());
