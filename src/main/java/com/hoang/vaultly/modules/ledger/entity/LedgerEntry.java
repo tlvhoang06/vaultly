@@ -13,6 +13,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @Builder
 @AllArgsConstructor
+@Table(name = "ledger_entry")
 public class LedgerEntry {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
