@@ -37,3 +37,8 @@ build/
 
 ### all code in 1 file
 project_context.txt
+
+### performance tests
+perf/.venv/
+perf/__pycache__/
+perf/results/*.html
