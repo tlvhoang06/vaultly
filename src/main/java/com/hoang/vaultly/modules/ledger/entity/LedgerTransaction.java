@@ -52,6 +52,7 @@ public class LedgerTransaction {
     Fund fund;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "created_by", nullable = false, updatable = false)
     User createdBy;
 
     @CreationTimestamp

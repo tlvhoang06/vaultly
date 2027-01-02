@@ -36,5 +36,6 @@ public class User {
 
     @Builder.Default
     @Enumerated(EnumType.STRING)
+    @Column(name = "system_role", nullable = false)
     SystemRole systemRole = SystemRole.USER;
 }
